@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Token Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0d1117;
+      --bg1: #161b22;
+      --bg2: #21262d;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --text-dim: #6e7681;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --orange: #d29922;
+      --purple: #bc8cff;
+      --red: #f85149;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Inter', sans-serif;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+    }
+
+    /* ── Layout ── */
+    .shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      background: var(--blue);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--bg);
+    }
+
+    .title {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: .03em;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg1);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    .dot.stale {
+      background: var(--text-dim);
+      animation: none;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: .3;
+      }
+    }
+
+    /* ── Burn rate ticker ── */
+    .ticker {
+      background: var(--bg1);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 24px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      overflow-x: auto;
+    }
+
+    .ticker-item {
+      flex-shrink: 0;
+    }
+
+    .ticker-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 6px;
+    }
+
+    .ticker-value {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 28px;
+      color: var(--blue);
+      transition: color .3s;
+    }
+
+    .ticker-value.flash {
+      color: var(--green);
+    }
+
+    .ticker-unit {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-left: 4px;
+    }
+
+    .ticker-divider {
+      width: 1px;
+      height: 40px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* ── Section label ── */
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      margin-bottom: 12px;
+    }
+
+    /* ── Model cards ── */
+    .models-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .model-card {
+      background: var(--bg1);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .model-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--blue);
+      border-radius: 8px 0 0 8px;
+    }
+
+    .model-card:nth-child(2)::before {
+      background: var(--purple);
+    }
+
+    .model-card:nth-child(3)::before {
+      background: var(--green);
+    }
+
+    .model-card:nth-child(4)::before {
+      background: var(--orange);
+    }
+
+    .model-name {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    .model-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-mini {}
+
+    .stat-mini-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+
+    .stat-mini-val {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* ── Timeline chart ── */
+    .chart-wrap {
+      background: var(--bg1);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px 12px;
+      margin-bottom: 28px;
+    }
+
+    .chart-canvas-wrap {
+      position: relative;
+      height: 140px;
+      margin-top: 10px;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--bg2, #161b22);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text);
+      white-space: nowrap;
+      opacity: 0;
+      transform: translate(-50%, -100%);
+      transition: opacity .08s ease;
+      z-index: 5;
+    }
+
+    .chart-tooltip.visible {
+      opacity: 1;
+    }
+
+    .chart-tooltip .tt-label {
+      color: var(--muted, #8b949e);
+    }
+
+    /* ── Two-col layout ── */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    @media (max-width: 720px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ── Sessions list ── */
+    .panel {
+      background: var(--bg1);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-header span {
+      color: var(--text-dim);
+      font-weight: 400;
+    }
+
+    .panel-scroll {
+      max-height: 340px;
+      overflow-y: auto;
+    }
+
+    .panel-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .panel-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .panel-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 2px;
+    }
+
+    .session-row {
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: start;
+    }
+
+    .session-row:last-child {
+      border-bottom: none;
+    }
+
+    .session-row:hover {
+      background: var(--bg2);
+    }
+
+    .session-time {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 3px;
+    }
+
+    .session-models {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .model-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: var(--blue);
+    }
+
+    .session-labels {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .session-tokens {
+      text-align: right;
+    }
+
+    .session-total {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .session-calls {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    /* ── Recent calls table ── */
+    .call-row {
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 100px 1fr auto auto auto;
+      gap: 10px;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .call-row:last-child {
+      border-bottom: none;
+    }
+
+    .call-row:hover {
+      background: var(--bg2);
+    }
+
+    .call-time {
+      color: var(--text-dim);
+      font-size: 11px;
+    }
+
+    .call-label {
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .call-model {
+      color: var(--blue);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .call-in {
+      color: var(--text-dim);
+      text-align: right;
+    }
+
+    .call-out {
+      color: var(--green);
+      text-align: right;
+    }
+
+    /* ── Empty state ── */
+    .empty {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--text-dim);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .empty code {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--blue);
+    }
+
+    /* ── Log path ── */
+    .log-path {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      text-align: center;
+      margin-top: 32px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="shell">
+
+    <!-- Header -->
+    <div class="header">
+      <div class="header-left">
+        <div class="logo">T</div>
+        <div>
+          <div class="title">token monitor</div>
+          <div class="subtitle">LLM usage tracker</div>
+        </div>
+      </div>
+      <div class="status-pill">
+        <div class="dot" id="statusDot"></div>
+        <span id="statusText">connecting…</span>
+      </div>
+    </div>
+
+    <!-- Burn rate ticker -->
+    <div class="ticker" id="ticker">
+      <div class="ticker-item">
+        <div class="ticker-label">Total tokens</div>
+        <div class="ticker-value" id="t-total">—</div>
+      </div>
+      <div class="ticker-divider"></div>
+      <div class="ticker-item">
+        <div class="ticker-label">Input</div>
+        <div class="ticker-value" id="t-input" style="color:var(--text-dim);font-size:22px">—</div>
+      </div>
+      <div class="ticker-divider"></div>
+      <div class="ticker-item">
+        <div class="ticker-label">Output</div>
+        <div class="ticker-value" id="t-output" style="color:var(--green);font-size:22px">—</div>
+      </div>
+      <div class="ticker-divider"></div>
+      <div class="ticker-item">
+        <div class="ticker-label">API calls</div>
+        <div class="ticker-value" id="t-calls" style="color:var(--purple);font-size:22px">—</div>
+      </div>
+      <div class="ticker-divider"></div>
+      <div class="ticker-item">
+        <div class="ticker-label">Sessions</div>
+        <div class="ticker-value" id="t-sessions" style="color:var(--orange);font-size:22px">—</div>
+      </div>
+    </div>
+
+    <!-- Models -->
+    <div class="section-label">Models used</div>
+    <div class="models-grid" id="modelsGrid">
+      <div class="empty">No data yet</div>
+    </div>
+
+    <!-- Timeline -->
+    <div class="chart-wrap" id="chartWrap" style="display:none">
+      <div class="section-label">Token usage — last 48 hours <span style="opacity:.6; font-weight:400">(hover a bar for details)</span></div>
+      <div class="chart-canvas-wrap">
+        <canvas id="timelineChart"></canvas>
+        <div id="chartTooltip" class="chart-tooltip"></div>
+      </div>
+    </div>
+
+    <!-- Sessions + Recent calls -->
+    <div class="two-col">
+      <div>
+        <div class="section-label">Sessions</div>
+        <div class="panel">
+          <div class="panel-header">
+            Session history <span id="sessionCount">—</span>
+          </div>
+          <div class="panel-scroll" id="sessionsList">
+            <div class="empty">No sessions yet</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="section-label">Recent calls</div>
+        <div class="panel">
+          <div class="panel-header">
+            Last 50 API calls <span></span>
+          </div>
+          <div class="panel-scroll" id="recentList">
+            <div class="empty">No calls yet</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="log-path" id="logPath"></div>
+  </div>
+
+  <script>
+    const API = '/api/stats';
+    let prevTotal = null;
+
+    function fmt(n) {
+      if (n == null) return '—';
+      return n >= 1_000_000 ? (n / 1_000_000).toFixed(2) + 'M'
+        : n >= 1_000 ? (n / 1_000).toFixed(1) + 'k'
+          : String(n);
+    }
+
+    function fmtTime(iso) {
+      const d = new Date(iso);
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    function fmtDate(iso) {
+      const d = new Date(iso);
+      return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + fmtTime(iso);
+    }
+
+    function flash(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 800);
+    }
+
+    function renderModels(models) {
+      const grid = document.getElementById('modelsGrid');
+      const entries = Object.entries(models);
+      if (!entries.length) { grid.innerHTML = '<div class="empty">No model data yet.</div>'; return; }
+      grid.innerHTML = entries.map(([name, s]) => `
+    <div class="model-card">
+      <div class="model-name">${name}</div>
+      <div class="model-stats">
+        <div class="stat-mini"><div class="stat-mini-label">Total tokens</div><div class="stat-mini-val">${fmt(s.total)}</div></div>
+        <div class="stat-mini"><div class="stat-mini-label">API calls</div><div class="stat-mini-val">${s.calls}</div></div>
+        <div class="stat-mini"><div class="stat-mini-label">Input</div><div class="stat-mini-val">${fmt(s.input)}</div></div>
+        <div class="stat-mini"><div class="stat-mini-label">Output</div><div class="stat-mini-val">${fmt(s.output)}</div></div>
+      </div>
+    </div>
+  `).join('');
+    }
+
+    function renderSessions(sessions) {
+      document.getElementById('sessionCount').textContent = sessions.length;
+      const el = document.getElementById('sessionsList');
+      if (!sessions.length) { el.innerHTML = '<div class="empty">No sessions detected yet.</div>'; return; }
+      el.innerHTML = sessions.map(s => `
+    <div class="session-row">
+      <div>
+        <div class="session-time">${fmtDate(s.start)} → ${fmtTime(s.end)}</div>
+        <div class="session-models">${s.models.map(m => `<span class="model-tag">${m}</span>`).join('')}</div>
+        ${s.labels.length ? `<div class="session-labels">${s.labels.join(', ')}</div>` : ''}
+      </div>
+      <div class="session-tokens">
+        <div class="session-total">${fmt(s.total_tokens)}</div>
+        <div class="session-calls">${s.calls} call${s.calls !== 1 ? 's' : ''}</div>
+      </div>
+    </div>
+  `).join('');
+    }
+
+    function renderRecent(records) {
+      const el = document.getElementById('recentList');
+      if (!records.length) { el.innerHTML = '<div class="empty">No calls logged yet.</div>'; return; }
+      el.innerHTML = records.map(r => `
+    <div class="call-row">
+      <div class="call-time">${fmtTime(r.timestamp)}</div>
+      <div class="call-label">${r.label || '—'}</div>
+      <div class="call-model">${r.model ? r.model.split('-').slice(-2).join('-') : '?'}</div>
+      <div class="call-in">↑${fmt(r.input_tokens)}</div>
+      <div class="call-out">↓${fmt(r.output_tokens)}${r.thinking_tokens ? ` (think ${fmt(r.thinking_tokens)} / resp ${fmt(r.response_tokens)})` : ''}</div>
+    </div>
+  `).join('');
+    }
+
+    let lastTimeline = [];
+    let chartBars = []; // [{x, y, w, h, tokens, hour}]
+
+    function fmtHourLabel(hourStr) {
+      // hourStr is "YYYY-MM-DDTHH:00" in UTC — append Z so it converts to local time
+      const d = new Date(hourStr + ':00Z');
+      return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit' });
+    }
+
+    function renderChart(timeline) {
+      lastTimeline = timeline || [];
+      if (!lastTimeline.length) { document.getElementById('chartWrap').style.display = 'none'; return; }
+      document.getElementById('chartWrap').style.display = 'block';
+
+      const canvas = document.getElementById('timelineChart');
+      const wrap = canvas.parentElement;
+      const W = wrap.clientWidth || 800;
+      const H = wrap.clientHeight || 140;
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      canvas.style.width = W + 'px';
+      canvas.style.height = H + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const padLeft = 46;   // room for y-axis labels
+      const padRight = 8;
+      const padBottom = 22; // room for x-axis labels
+      const plotW = W - padLeft - padRight;
+      const plotH = H - padBottom;
+
+      const vals = lastTimeline.map(t => t.tokens);
+      const max = Math.max(...vals, 1);
+      const barW = Math.max(2, Math.floor(plotW / vals.length) - 1);
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Grid lines + y-axis labels
+      ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1;
+      ctx.fillStyle = '#8b949e';
+      ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      [0, 0.25, 0.5, 0.75, 1].forEach(p => {
+        const y = Math.round(plotH - p * plotH * 0.9) + 0.5;
+        ctx.beginPath(); ctx.moveTo(padLeft, y); ctx.lineTo(W, y); ctx.stroke();
+        ctx.fillText(fmt(Math.round(max * p)), padLeft - 6, y);
+      });
+
+      // Bars
+      const gradient = ctx.createLinearGradient(0, 0, 0, plotH);
+      gradient.addColorStop(0, '#58a6ff');
+      gradient.addColorStop(1, '#1f6feb');
+
+      chartBars = [];
+      vals.forEach((v, i) => {
+        const x = padLeft + i * (barW + 1);
+        const bh = Math.max(2, (v / max) * plotH * 0.9);
+        const y = plotH - bh;
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.roundRect(x, y, barW, bh, [2, 2, 0, 0]);
+        ctx.fill();
+        chartBars.push({ x, y, w: barW, h: bh, tokens: v, hour: lastTimeline[i].hour });
+      });
+
+      // x-axis hour labels — show as many as fit without overlapping (~70px each)
+      const maxLabels = Math.max(2, Math.floor(plotW / 70));
+      const step = Math.max(1, Math.ceil(vals.length / maxLabels));
+      ctx.fillStyle = '#8b949e';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let i = 0; i < lastTimeline.length; i += step) {
+        const x = padLeft + i * (barW + 1) + barW / 2;
+        ctx.fillText(fmtHourLabel(lastTimeline[i].hour), x, plotH + 4);
+      }
+    }
+
+    function setupChartTooltip() {
+      const canvas = document.getElementById('timelineChart');
+      const tooltip = document.getElementById('chartTooltip');
+
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        const bar = chartBars.find(b => mx >= b.x && mx <= b.x + b.w);
+        if (!bar) { tooltip.classList.remove('visible'); return; }
+
+        tooltip.innerHTML =
+          `<span class="tt-label">${fmtHourLabel(bar.hour)}</span><br>` +
+          `<b>${fmt(bar.tokens)}</b> tokens`;
+        tooltip.style.left = (bar.x + bar.w / 2) + 'px';
+        tooltip.style.top = Math.max(0, bar.y - 6) + 'px';
+        tooltip.classList.add('visible');
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        tooltip.classList.remove('visible');
+      });
+
+      window.addEventListener('resize', () => renderChart(lastTimeline));
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch(API);
+        if (!res.ok) throw new Error(res.status);
+        const d = await res.json();
+
+        const dot = document.getElementById('statusDot');
+        const stxt = document.getElementById('statusText');
+        dot.classList.remove('stale');
+        stxt.textContent = 'live · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        // Ticker
+        if (prevTotal !== null && d.total_tokens > prevTotal) { flash('t-total'); }
+        prevTotal = d.total_tokens;
+
+        document.getElementById('t-total').textContent = fmt(d.total_tokens);
+        document.getElementById('t-input').textContent = fmt(d.total_input);
+        document.getElementById('t-output').textContent = fmt(d.total_output);
+        document.getElementById('t-calls').textContent = d.total_calls;
+        document.getElementById('t-sessions').textContent = d.sessions.length;
+
+        renderModels(d.models);
+        renderSessions(d.sessions);
+        renderRecent(d.recent);
+        renderChart(d.timeline);
+
+        if (d.log_file) {
+          document.getElementById('logPath').textContent = 'log file: ' + d.log_file;
+        }
+
+      } catch (e) {
+        const dot = document.getElementById('statusDot');
+        dot.classList.add('stale');
+        document.getElementById('statusText').textContent = 'server unreachable';
+      }
+    }
+
+    setupChartTooltip();
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+
+</html>
